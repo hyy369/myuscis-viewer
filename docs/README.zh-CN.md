@@ -4,9 +4,9 @@
 
 在 myUSCIS 的每个案件旁增加 **Case API**。查阅事件发生和录入时间、通知、补件、关联案件及完整 JSON。中英文界面，免费，无需配置 API 密钥。
 
-> 非官方社区工具，与 USCIS 无隶属关系。仅使用自己的账户。v0.6.0 已通过模拟页面测试，尚未在真实账户验证。请以 USCIS 正式通知为准。
+> 非官方社区工具，与 USCIS 无隶属关系。仅使用自己的账户。v0.6.1 已通过模拟页面测试，尚未在真实账户验证。请以 USCIS 正式通知为准。
 
-**已装好 Tampermonkey？** [点击安装或下载最新版脚本](https://github.com/hyy369/myuscis-viewer/releases/latest/download/myuscis.user.js)。如浏览器直接下载文件，用文本编辑器打开，按下方手动安装步骤操作。私有仓库需要先登录有权限的 GitHub 账号。
+**已装好 Tampermonkey？** [点击安装或下载最新版脚本](https://raw.githubusercontent.com/hyy369/myuscis-viewer/main/src/myuscis.user.js)。如浏览器直接下载文件，用文本编辑器打开，按下方手动安装步骤操作。
 
 ## 第一次安装
 
@@ -20,6 +20,12 @@
 1. 打开 [脚本文件](../src/myuscis.user.js)，复制全部代码，第一行应为 `// ==UserScript==`。ZIP 用户请先解压，用文本编辑器打开该文件。
 2. 点击浏览器工具栏的拼图图标 → Tampermonkey → **添加新脚本 / Create a new script**。升级时从管理面板打开已有脚本。
 3. 全选编辑器中的原有内容，粘贴代码替换。Mac 按 **⌘S**，Windows 按 **Ctrl+S** 保存。确认管理面板中只启用一个副本，再刷新案件页面。
+
+### 自动更新
+
+v0.6.0 发布包已撤回。旧版用户请先[安装一次 v0.6.1 或更新版本](https://raw.githubusercontent.com/hyy369/myuscis-viewer/main/src/myuscis.user.js)，在 Tampermonkey 中确认更新，保持只启用一个副本。
+
+Tampermonkey 从本仓库 main 分支的脚本文件检查版本并下载更新。检查频率和安装确认由扩展设置决定。更新检查不会向 GitHub 发送案件数据。
 
 ## 界面预览
 

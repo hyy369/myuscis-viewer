@@ -1,6 +1,11 @@
 # Changelog
 
-## 0.6.0
+## 0.6.1
+
+- Set Tampermonkey update and download URLs to the public script on the main branch.
+- Replace the withdrawn v0.6.0 release. Existing users should install v0.6.1 once to pick up the update settings.
+
+## 0.6.0 (withdrawn)
 
 - Show current action, jurisdiction and official status alongside case data with separate JSON views.
 - Add optional JUR history and include unmatched official milestones in the timeline.

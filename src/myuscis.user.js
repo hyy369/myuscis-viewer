@@ -1,7 +1,9 @@
 // ==UserScript==
 // @name         myUSCIS JSON Viewer (unofficial)
 // @namespace    local.myuscis.viewer
-// @version      0.6.0
+// @version      0.6.1
+// @updateURL    https://raw.githubusercontent.com/hyy369/myuscis-viewer/main/src/myuscis.user.js
+// @downloadURL  https://raw.githubusercontent.com/hyy369/myuscis-viewer/main/src/myuscis.user.js
 // @homepageURL  https://github.com/hyy369/myuscis-viewer
 // @supportURL   https://github.com/hyy369/myuscis-viewer/issues
 // @description:zh-CN  自动读取并对比 myUSCIS 页面上的案件、事件、通知和完整 JSON。

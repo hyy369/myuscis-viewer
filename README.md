@@ -4,9 +4,9 @@
 
 Compare cases, see when events occurred and when they were recorded, and inspect both API responses directly on your myUSCIS dashboard. The script uses your existing login. No API key is needed.
 
-> This unofficial project is independent of USCIS. Use it only with your own account. Version 0.6.0 has been tested with synthetic data only. Rely on official USCIS notices for decisions.
+> This unofficial project is independent of USCIS. Use it only with your own account. Version 0.6.1 has been tested with synthetic data only. Rely on official USCIS notices for decisions.
 
-**Already have Tampermonkey?** [Install or download the latest release](https://github.com/hyy369/myuscis-viewer/releases/latest/download/myuscis.user.js). Private repositories require a GitHub account with access. If the file downloads instead of opening in Tampermonkey, follow the [manual installation steps](#manual-installation-and-upgrades).
+**Already have Tampermonkey?** [Install myUSCIS Viewer](https://raw.githubusercontent.com/hyy369/myuscis-viewer/main/src/myuscis.user.js). If the file downloads instead of opening in Tampermonkey, follow the [manual installation steps](#manual-installation-and-upgrades).
 
 ## Install
 
@@ -20,6 +20,12 @@ Compare cases, see when events occurred and when they were recorded, and inspect
 1. Open [the script](src/myuscis.user.js) in a text editor and copy the entire file, starting with `// ==UserScript==`. Extract ZIP archives first.
 2. Click the extensions icon in your browser toolbar, then **Tampermonkey → Create a new script**. If upgrading, open the existing script in the Tampermonkey dashboard.
 3. Select everything in the editor and paste the copied code. Save with **⌘S** on Mac or **Ctrl+S** on Windows. Enable only one copy and refresh myUSCIS.
+
+### Automatic updates
+
+Version 0.6.1 replaces the withdrawn v0.6.0 release. If you installed an earlier version, [install v0.6.1 or later once](https://raw.githubusercontent.com/hyy369/myuscis-viewer/main/src/myuscis.user.js) and confirm **Update** in Tampermonkey. Keep only one copy enabled.
+
+Tampermonkey checks the [script on the main branch](https://raw.githubusercontent.com/hyy369/myuscis-viewer/main/src/myuscis.user.js) for a higher version and downloads updates from the same address. Update frequency and confirmation prompts depend on your Tampermonkey settings. The update check does not send case data to GitHub.
 
 ## Preview
 
