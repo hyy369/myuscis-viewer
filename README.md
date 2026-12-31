@@ -1,65 +1,79 @@
 # myUSCIS Viewer
 
-[English installation guide](docs/README.en.md) · [更新记录](CHANGELOG.md) · [离线试用](#离线试用)
+[简体中文](docs/README.zh-CN.md) · [Changelog](CHANGELOG.md) · [Try the offline demo](#offline-demo)
 
-在 myUSCIS 的每个案件旁增加 **Case API**。查阅事件发生和录入时间、通知、补件、关联案件及完整 JSON。中英文界面，免费，无需配置 API 密钥。
+Compare cases, see when events occurred and when they were recorded, and inspect both API responses directly on your myUSCIS dashboard. The script uses your existing login. No API key is needed.
 
-> 非官方社区工具，与 USCIS 无隶属关系。仅使用自己的账户。v0.5.0 本地开发版已通过模拟页面测试，尚未在真实账户验证。请以 USCIS 正式通知为准。
+> This unofficial project is independent of USCIS. Use it only with your own account. Version 0.6.0 has been tested with synthetic data only. Rely on official USCIS notices for decisions.
 
-**已装好 Tampermonkey？** [点击安装或下载最新版脚本](https://github.com/hyy369/myuscis-viewer/releases/latest/download/myuscis.user.js)。如浏览器直接下载文件，用文本编辑器打开，按下方手动安装步骤操作。私有仓库需要先登录有权限的 GitHub 账号。
+**Already have Tampermonkey?** [Install or download the latest release](https://github.com/hyy369/myuscis-viewer/releases/latest/download/myuscis.user.js). Private repositories require a GitHub account with access. To try the unreleased v0.6.0, follow the [manual installation steps](#manual-installation-and-upgrades) using this checkout.
 
-> 本地测试 v0.5.0 请直接复制本目录的 `src/myuscis.user.js`，使用下方手动安装步骤。GitHub 下载链接提供已发布版本。
+## Install
 
-## 第一次安装
+1. **Add the extension.** Open [Tampermonkey](https://www.tampermonkey.net/) on your computer, select your browser, click **Download**, then confirm installation in the extension store.
+2. **Allow user scripts.** In Chrome, enter `chrome://extensions` in the address bar. In Edge, enter `edge://extensions`. Find Tampermonkey, open **Details** and enable **Allow User Scripts**. If the switch is missing, see [Tampermonkey’s permission guide](https://www.tampermonkey.net/faq.php?ext=iikm&q=Q209). Firefox users can skip this step.
+3. **Install the script.** Open [myuscis.user.js](src/myuscis.user.js) on GitHub and click **Raw**. When Tampermonkey opens, check that the name is **myUSCIS JSON Viewer (unofficial)** and click **Install**. If you see code or a downloaded file, follow the manual steps below.
+4. **Check the dashboard.** Sign in to [myUSCIS](https://my.uscis.gov/) and refresh **Your Cases**. Look for **Case overview**. Select **View details** or click **Case API** beside **Case Actions** to see the timeline.
 
-1. **安装浏览器扩展。** 用电脑打开 [Tampermonkey 官网](https://www.tampermonkey.net/)，选择你正在用的浏览器，点击 **Download**，在扩展商店确认安装。
-2. **允许脚本运行。** Chrome 在地址栏输入 `chrome://extensions`，Edge 输入 `edge://extensions`。找到 Tampermonkey → 详情 → 打开 **允许用户脚本 / Allow User Scripts**。旧版没有此开关时，查看[官方权限说明](https://www.tampermonkey.net/faq.php?ext=iikm&q=Q209)。Firefox 可跳过此步。
-3. **安装脚本。** 打开 [myuscis.user.js](src/myuscis.user.js)，在 GitHub 文件页点击 **Raw**。出现 Tampermonkey 确认页后，核对名称为 **myUSCIS JSON Viewer (unofficial)**，点击 **安装 / Install**。如果看到一整页代码，请用下方手动安装方法。
-4. **查看案件。** 登录 [myUSCIS](https://my.uscis.gov/)，打开 **Your Cases**，刷新一次。页面会自动读取识别到的案件。在 **案件概览** 中点击 **查看详情**，也可以点击案件旁的 **Case API**。看到表格类型、收据号和时间线就成功了。
+### Manual installation and upgrades
 
-### 手动安装或从旧版升级
+1. Open [the script](src/myuscis.user.js) in a text editor and copy the entire file, starting with `// ==UserScript==`. Extract ZIP archives first.
+2. Click the extensions icon in your browser toolbar, then **Tampermonkey → Create a new script**. If upgrading, open the existing script in the Tampermonkey dashboard.
+3. Select everything in the editor and paste the copied code. Save with **⌘S** on Mac or **Ctrl+S** on Windows. Enable only one copy and refresh myUSCIS.
 
-1. 打开 [脚本文件](src/myuscis.user.js)，复制全部代码，第一行应为 `// ==UserScript==`。ZIP 用户请先解压，用文本编辑器打开该文件。
-2. 点击浏览器工具栏的拼图图标 → Tampermonkey → **添加新脚本 / Create a new script**。升级时从管理面板打开已有脚本。
-3. 全选编辑器中的原有内容，粘贴代码替换。Mac 按 **⌘S**，Windows 按 **Ctrl+S** 保存。确认管理面板中只启用一个副本，再刷新案件页面。
+## Preview
 
-## 界面预览
+![Case overview and comparison using two synthetic cases](docs/preview.png)
 
-![离线示例，所有案件资料均为虚构](docs/preview.png)
+## Using the viewer
 
-## 怎么用
-
-| 想看什么 | 操作 |
+| Task | What to do |
 | --- | --- |
-| 单个案件 | 点击案件旁的 **Case API**。如没有按钮，点右下角 **Case API**，输入 3 个字母和 10 位数字的收据号，再点击 **读取**。 |
-| 全部案件 | 页面自动逐个读取已识别的案件，默认选中所有成功读取的案件。**刷新全部** 手动更新，没有定时轮询。 |
-| 对比案件 | 在概览勾选至少两案。横向表格对比 14 个项目，**只看差异** 隐藏相同项。缺失值显示为 —，与 0 或否分开。 |
-| 切换语言 | 默认英文。点击 **English** 或 **中文**，概览和详情同步切换。官网文字和原始 JSON 保留原文。 |
-| 发生与录入时间 | 从 UTC、本地、美国中部时区中选择。纯日期保持不变。时间线按发生时间倒序，缺失时使用录入时间，同码事件逐条保留。 |
-| 官网记录 | 在原页面打开 Case Status 或 Case History，再展开 **官网记录**。只读取当前已加载的标题和表格，不自动切换标签。 |
-| 完整数据 | 展开 **案件字段** 或 **完整 JSON**。搜索字段名或值，最多高亮 1000 处。复制按钮会复制全部格式化 JSON，包括个人信息。 |
-| 清除数据 | 点击 **关闭并清空** 取消读取并清空当前面板和批量结果。已复制到系统剪贴板的内容需要自行清除。 |
+| Open a case | Select **View details**. If a case is missing, click **Case API** in the lower-right corner, enter the receipt number (three letters and ten digits) and select **Load**. |
+| Refresh | Cases load automatically, one at a time, without polling. Use **Refresh case** or **Refresh all** for a new reading. |
+| Compare | Select at least two cases to compare 17 fields. **Differences only** hides matching rows. A dash marks an unavailable value. |
+| Switch languages | English is the default. Select **中文** for Chinese or **English** to switch back. Official text and JSON stay in their original language. |
+| Read timestamps | Choose UTC, local time or US Central time under **Time zone**. **Occurred** and **Recorded** show separate timestamps. Date-only fields keep their original day. |
+| Inspect a response | Open **Full JSON**, select an endpoint, and search for a field or value. **Copy full JSON** includes personal information. |
+| Clear results | **Close and clear** cancels pending reads and clears the displayed results. Saved history and clipboard contents remain. |
 
-### 怎么理解提示
+### Reading status and event labels
 
-- **可能的静默更新** 在案件更新时间比最新可比较的事件时间戳晚至少 **10 分钟** 时，概览和详情会以紫色标出时间差。该门槛由本项目设定。缺少事件时间戳时尝试用录入时间。一次查询无法还原历次更新，也无法证明有人审阅、批准或拒绝了案件。
-- **审批提示** 仅在同案出现 SA 且 `closed === true` 时显示绿色「案件已获批（推断）」。SA 是项目采用的事件释义。LDA 表示「卡片已制作完成」，不代表已寄出，单独出现不会触发获批提示。请以正式通知为准。
-- **其他事件代码** 优先展示接口给出的描述。其余参考 [NIEM 5.0 的同名代码](https://niem.github.io/model/5.0/scr/BenefitDocumentStatusCategoryCodeSimpleType/)，未确认与当前接口等价。未知代码保留原文。
+The viewer requests `/cases/` and `/case_status/` sequentially, validates the receipt on each response and provides separate **Full JSON** views. Expand **Official description and history** for current and historical text. Dated milestones supplement missing timeline entries. Dates without a zone retain their original display and are sorted approximately.
 
-## 常见问题
+An explicit approval in the current title takes priority. An approval found only in history is labeled as historical. An SA event with `closed: true` is an inference only when the current status does not conflict. SA is a project interpretation. LDA means **Card Produced** and does not indicate mailing. Use the demo selector to try these combinations.
 
-- **没有按钮**　确认网址以 `https://my.uscis.gov/account/` 开头，在扩展菜单检查脚本及站点访问权限，刷新页面。仍无入口时请确认已完成安装第 2 步。
-- **登录失效或 401**　重新登录后刷新。**403** 请核对账户和收据号。**429** 请暂停请求，稍后重试。**收据号不一致** 时脚本会阻止展示。
-- **想要停用或卸载**　打开 Tampermonkey 管理面板，关闭脚本开关或点击垃圾桶，刷新页面。
+A purple **Possible silent update** appears in the overview and details when the case update is at least **10 minutes** later than the latest event timestamp. Recording time is used if the occurrence timestamp is unavailable. This project-defined threshold is a timing comparison only. Code labels use [NIEM 5.0](https://niem.github.io/model/5.0/scr/BenefitDocumentStatusCategoryCodeSimpleType/) as a reference. Their meaning in this endpoint is unverified.
 
-## 隐私
+## Jurisdiction changes
 
-脚本只通过当前登录会话向同一站点发送 GET 请求，不将案件数据发给作者、GitHub 或第三方。只在浏览器本地保存语言偏好。登录后的案件页面会自动读取全部识别到的案件，概览只展示收据号末四位。共享屏幕前请清空面板或停用脚本。页面脚本可能读取面板。不要在反馈中附真实数据、截图、Cookie、Token 或 HAR。
+Jurisdiction is the code reported by USCIS. It does not establish a physical location. Enable **Save jurisdiction changes for this case on this device** in the detail panel. This separate, opt-in setting stores codes and observation times under a receipt digest. The first code sets a baseline. JUR entries show when a change was observed, not when a transfer occurred. Missing codes are ignored. Pause and resume to reset the baseline, or delete this history independently. Try changing the office selector in the demo.
 
-## 离线试用
+## Local silent update history
 
-下载源码 ZIP 并解压，双击 [tests/demo.html](tests/demo.html)。页面显示 **PASS** 后，可分别点击两个虚构案件的 Case API。用页面顶部的「模拟 I-485」下拉框切换 SA、关闭和制卡情境。演示页使用本地模拟响应，不需要安装扩展或登录。请勿在演示页输入真实收据号。
+Open **View details → Silent update history** and enable **Save silent updates for this case on this device**. This is off by default for each case. Tampermonkey may request permission to read, write and delete script values when installing or upgrading.
 
-## 开发
+The event timeline shows current and saved inferences as purple **SU** rows, sorted by case update time. Matching timestamps appear once. API event counts and raw JSON remain unchanged.
 
-直接修改 [src/myuscis.user.js](src/myuscis.user.js)，无需构建。刷新演示页运行 [回归测试](tests/check.js)。只使用合成测试数据。发布时更新脚本版本和 [CHANGELOG](CHANGELOG.md)。
+The current qualifying update is saved immediately. Each successful read checks for a new timestamp. A later event will not remove earlier observations. Missed updates cannot be recovered. Each entry keeps the case update time, latest event time at observation and first seen time. A receipt digest identifies the case. This is not encryption. No raw receipt, names or JSON are stored in history.
+
+Uncheck to pause. Closing the panel keeps history. Select **Stop and delete history for this case** to erase it. Clearing extension data or uninstalling may remove saved entries. The offline demo simulates storage in memory and resets on reload.
+
+## Privacy
+
+Requests use your existing session on the same origin. The script does not send case data to the author, GitHub or third parties. Only the language preference is saved by default. Other scripts on the page may see displayed data. Never share case responses, receipt numbers, credentials, screenshots or network captures in issues.
+
+## Troubleshooting
+
+- **No buttons appear.** Check that the address starts with `https://my.uscis.gov/account/`, confirm Tampermonkey has site access and repeat step 2 of [Install](#install). Refresh the page.
+- **HTTP 401 or 403.** Sign in again and check that the receipt belongs to the account. Responses with mismatched receipts are hidden.
+- **HTTP 429.** Wait before refreshing again.
+- **Disable or uninstall.** In the Tampermonkey dashboard, turn off the script or click the trash icon. Refresh the page.
+
+## Offline demo
+
+Extract the source ZIP and open [tests/demo.html](tests/demo.html). Look for **PASS**, then try the sample cases. No extension or login is required. Use synthetic data only. Reloading resets the demo history.
+
+## Development
+
+Edit [src/myuscis.user.js](src/myuscis.user.js) directly. No build step is required. Reload the demo to run the [regression tests](tests/check.js). Update the script version and [changelog](CHANGELOG.md) for each release.

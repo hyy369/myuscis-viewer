@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         myUSCIS JSON Viewer (unofficial)
 // @namespace    local.myuscis.viewer
-// @version      0.5.0
+// @version      0.6.0
 // @homepageURL  https://github.com/hyy369/myuscis-viewer
 // @supportURL   https://github.com/hyy369/myuscis-viewer/issues
 // @description:zh-CN  自动读取并对比 myUSCIS 页面上的案件、事件、通知和完整 JSON。
@@ -9,7 +9,9 @@
 // @match        https://my.uscis.gov/account/*
 // @run-at       document-idle
 // @noframes
-// @grant        none
+// @grant        GM_getValue
+// @grant        GM_setValue
+// @grant        GM_deleteValue
 // ==/UserScript==
 
 (() => {
@@ -33,6 +35,25 @@
     QAB:'姓名核查待处理', QAC:'姓名核查出错', QAD:'重复的姓名核查', QAF:'需重新提交姓名核查'
   }));
   const english = {
+    '管辖机构':'Jurisdiction','当前操作代码':'Current action code','官方当前状态':'Current USCIS status',
+    '历史记录显示曾获批':'Approval recorded in history','官方说明与历史':'Official description and history',
+    '时区未提供':'Time zone unspecified','官方状态':'Official status','管辖机构变化':'Jurisdiction changed',
+    '在本机记录此案管辖机构变化':'Save jurisdiction changes for this case on this device',
+    '首次读取建立基准。JUR 时间表示首次观察到变化，不代表实际转案时间。':'The first code sets a baseline. JUR marks when a change was observed, not the actual transfer time.',
+    '停止并删除管辖机构记录':'Stop and delete jurisdiction history',
+    '停止并删除本案的管辖机构记录？':'Stop tracking and delete jurisdiction history for this case?',
+    '来源：当前官方状态':'Source: current USCIS status','来源：官方历史，请查看当前状态':'Source: USCIS history. Check the current status.',
+    '部分数据不可用':'Partial data','数据源':'Data source',
+    '当前推断':'Current inference','历史推断':'Saved inference','当前推断，已保存':'Current inference, saved',
+    '静默更新':'Silent update',
+    '静默更新历史':'Silent update history',
+    '在本机记录此案件的静默更新':'Save silent updates for this case on this device',
+    '仅保存读到的时间信息。关闭面板或暂停记录不会删除历史。':'Only observed timestamps are saved. Closing the panel or pausing recording keeps the history.',
+    '停止并删除本案历史':'Stop and delete history for this case',
+    '停止记录并永久删除此案件的全部静默更新历史？':'Stop recording and permanently delete all silent update history for this case?',
+    '无法使用本地存储。请检查脚本权限。':'Local storage unavailable. Check script permissions.',
+    '保存失败，请检查本地存储。':'Could not update history. Check local storage.',
+    '首次发现':'First seen','当时的最新事件':'Latest event at the time','案件更新':'Case updated',
     '可能的静默更新':'Possible silent update',
     '时间差仅供参考，无法确定更新原因或审批结果。':'Timing alone cannot establish a reason or a decision.',
     '案件已获批':'Case Approved','案件已获批（推断）':'Case Approved (inferred)',
@@ -50,9 +71,8 @@
     '搜索字段或值':'Search fields or values','搜索 JSON':'Search JSON','复制完整 JSON':'Copy full JSON',
     '已高亮前 1000 处':'First 1,000 matches highlighted','匹配 ':'Matches ',' 处':'',
     '已复制，含隐私信息':'Copied, includes private data','请手动复制':'Copy manually',' 天':' days','是':'Yes','否':'No',
-    '尚未读取到官网记录。请在该案件中打开 Case Status 或 Case History。':'Open Case Status or Case History for this case to load official records.',
     '提交日期':'Filed','距提交':'Time since filing','最后更新':'Last updated','已关闭':'Closed','需要操作':'Action required','提交渠道':'Filing channel',
-    '官网记录 · 当前已加载的标签页':'Official records · Loaded tabs','事件时间线 · ':'Event timeline · ','未返回':'Unavailable',
+    '事件时间线 · ':'Event timeline · ','未返回':'Unavailable',
     '时间按发生时间倒序，缺失时使用记录时间。NIEM 5.0 同名代码仅供参考，请以官方通知为准。':'Newest occurrence first, falling back to recording time. NIEM 5.0 labels are for reference only. Check official notices.',
     '未核实含义':'Meaning unverified','发生 · ':'Occurred · ','记录 · ':'Recorded · ','通知':'Notices','补件请求':'Evidence requests',
     '文件':'Documents','关联案件':'Concurrent cases','附录':'Addenda','值':'Value','案件字段 · 含个人信息':'Case fields · Includes personal data',
@@ -84,10 +104,113 @@
   const remember = location.origin === 'https://my.uscis.gov';
   try { if (remember && localStorage.getItem(preference) === 'zh') language = 'zh'; } catch {}
   const t = key => language === 'en' ? english[key] ?? key : key;
-  // SA is a project interpretation. Only a strict closed flag enables the badge.
-  function inferredApproval(data) {
-    return data.closed === true && Array.isArray(data.events) &&
-      data.events.some(event => event?.eventCode === 'SA');
+  // Keep the two payloads separate. Only use status records validated for this receipt.
+  const statuses = new WeakMap();
+  const officialFor = data => statuses.get(data);
+  const clean = value => typeof value === 'string' ? value.trim().replace(/\s+/g,' ') : '';
+  function historyRows(info) {
+    return Array.isArray(info?.historicalCaseStatuses) ? info.historicalCaseStatuses.filter(Boolean) : [];
+  }
+  const approvalTitle = text => /^(?:case (?:was |has been )?approved|approval case decision rendered|we approved your (?:form|application|petition)\b.*)\.?$/i.test(clean(text));
+  const cardTitle = text => /^(?:new |your )?card (?:was |has been )?(?:produced|mailed|delivered|picked up|is being produced)\b/i.test(clean(text));
+  function decision(data) {
+    const info = officialFor(data);
+    const title = clean(info?.statusTitle);
+    if (approvalTitle(title)) return 'current';
+    if (historyRows(info).some(row => approvalTitle(row.statusTitle))) return 'past';
+    // Unrecognized current titles cannot confirm an approval. Preserve the title instead.
+    if (title && !cardTitle(title)) return null;
+    const action = clean(info?.currentActionCode);
+    if (!title && action && !['SA','DA','LDA'].includes(action)) return null;
+    if (data.closed === true && Array.isArray(data.events) &&
+        data.events.some(event => event?.eventCode === 'SA')) return 'inferred';
+    return null;
+  }
+  function decisionText(kind) {
+    if (kind === 'current') return t('案件已获批');
+    if (kind === 'past') return t('历史记录显示曾获批');
+    if (kind === 'inferred') return t('案件已获批（推断）');
+    return null;
+  }
+  // Legacy history dates carry no offset. Preserve the displayed wall clock.
+  function statusDate(value) {
+    const match = /^(\d{2})-(\d{2})-(\d{4})(?: (\d{2}:\d{2}:\d{2}))?$/.exec(clean(value));
+    if (match) {
+      const day = match[3] + '-' + match[1] + '-' + match[2];
+      const time = Date.parse(day + 'T' + (match[4] || '00:00:00') + 'Z');
+      if (Number.isFinite(time) && new Date(time).toISOString().startsWith(day)) {
+        return {day,time,label:value + ' · ' + t('时区未提供')};
+      }
+      return null;
+    }
+    const time = instant(value);
+    if (Number.isFinite(time)) return {day:new Date(time).toISOString().slice(0,10),time,label:dateText(value)};
+    if (/^\d{4}-\d\d-\d\d$/.test(value) && Number.isFinite(Date.parse(value))) {
+      return {day:value,time:Date.parse(value),label:value};
+    }
+    return null;
+  }
+  function milestone(title) {
+    if (approvalTitle(title)) return 'approved';
+    if (cardTitle(title)) return /mailed|picked up|delivered/i.test(title) ? 'mail' : 'production';
+    if (/interview.*schedul/i.test(title)) return 'interview';
+    if (/request.*evidence|evidence.*request/i.test(title)) return 'evidence';
+    if (/^case (?:was )?(denied|reopened|transferred|withdrawn|revoked|rejected|closed)\b/i.test(title)) return title.toLowerCase();
+    return null;
+  }
+  function officialItems(data) {
+    const info = officialFor(data);
+    if (!info) return [];
+    const rows = [{date:info.currentActionCodeDate,actionCode:info.currentActionCode,statusTitle:info.statusTitle},
+      ...historyRows(info)];
+    const seen = new Set();
+    const items = [];
+    for (const row of rows) {
+      const title = clean(row.statusTitle);
+      const kind = milestone(title);
+      const date = statusDate(row.date);
+      if (!kind || !date) continue;
+      const code = clean(row.actionCode);
+      const key = [date.day,kind,title.toLowerCase().replace(/\.$/,'')].join('|');
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const matched = Array.isArray(data.events) && data.events.some(event => {
+        const day = statusDate(occurred(event) || recorded(event))?.day;
+        if (day !== date.day) return false;
+        const existing = clean(event?.eventCode);
+        return (code && code === existing) ||
+          (kind === 'approved' && ['SA','DA'].includes(existing)) ||
+          (kind === 'production' && existing === 'LDA') ||
+          (kind === 'interview' && existing === 'FJ' && !/cancel/i.test(title)) ||
+          (kind === 'evidence' && existing === 'IK' && !/received/i.test(title));
+      });
+      if (!matched) items.push({time:date.time,official:{title,code,label:date.label}});
+    }
+    return items;
+  }
+  function plainStatus(value) {
+    // Convert formatting into plain text. Never insert HTML or load remote content.
+    return clean(value).replace(/<br\s*\/?>/gi,'\n').replace(/<[^>]*>/g,'')
+      .replace(/&nbsp;/gi,' ').replace(/&quot;/gi,'"').replace(/&#39;/g,"'")
+      .replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/&amp;/gi,'&');
+  }
+  function renderStatus(box,data) {
+    const info = officialFor(data);
+    if (!info) return;
+    const title = add(box,'div');
+    title.id = 'currentStatus';
+    add(title,'strong',clean(info.statusTitle) || t('官方当前状态'));
+    add(title,'small',[info.currentActionCode,dateText(info.currentActionCodeDate),
+      info.jurisdiction,info.jurisdictionDescription].filter(Boolean).join(' · '));
+    const rows = historyRows(info);
+    const block = details(box,t('官方说明与历史') + ' · ' + rows.length);
+    block.id = 'statusHistory';
+    if (info.statusText) add(block,'div',plainStatus(info.statusText));
+    for (const item of rows) {
+      const row = add(block,'article');
+      add(row,'strong',clean(item.statusTitle) || '—');
+      add(row,'small',[item.actionCode,statusDate(item.date)?.label || clean(item.date)].filter(Boolean).join(' · '));
+    }
   }
   function eventLabel(entry) {
     const code = entry?.eventCode;
@@ -104,6 +227,7 @@
       '#all':'刷新全部','#zoneLabel':'时区','#zone option[value="local"]':'本地',
       '#zone option:last-child':'美国中部','#raw summary':'完整 JSON','#copy':'复制完整 JSON'
     })) get(selector).textContent = t(key);
+    get('#rawSource').setAttribute('aria-label',t('数据源'));
     input.placeholder = t('IOE + 10 位数字');
     input.setAttribute('aria-label',t('收据号'));
     get('#actions input').placeholder = t('搜索字段或值');
@@ -118,7 +242,7 @@
     localize();
     if (displayed) render(displayed);
     if (shown) {
-      status.textContent = messageFor(shown);
+      status.textContent = responseLabel(shown);
       get('#refresh').textContent = t(shown.data ? '刷新本案' : '重试');
     } else if (active) status.textContent = t('正在加载数据…');
     else if (status.textContent) status.textContent = batchJob ? t('正在加载数据…') : t('请输入 3 个英文字母和 10 位数字组成的收据号。');
@@ -178,7 +302,18 @@
       .facts div { padding:10px; background:#f0f6fa; white-space:pre-wrap }
       .facts span { font-size:12px; display:block; color:#496078 }
       #progress { font-size:13px }
-      #official { padding:0 0 10px }
+      #timeline .su-event { border-color:#8260bb; background:#f7f4ff; padding:8px 12px }
+      #timeline .su-event strong { color:#58368b; font-weight:600 }
+      #currentStatus { padding:10px 14px; background:#f1f6fc; border-left:4px solid #426a94 }
+      #jurTracking { margin:10px 0 }
+      #timeline .jur-event { border-color:#527388; background:#eef5fa; padding:8px 12px }
+      #timeline .official-event { border-color:#315bb9 }
+      .past { padding:10px 14px; background:#eff3f8; color:#3d5973 }
+      #rawSource { font:inherit; color:#114974; margin-bottom:6px; padding:4px }
+      #jurTracking label, #suHistory label { display:flex; align-items:center; gap:6px; cursor:pointer }
+      #jurTracking input, #suHistory input { flex:none; width:16px; height:16px; accent-color:#285e99 }
+      #jurTracking .deleteHistory, #suHistory .deleteHistory { font-size:13px; color:#95362e; background:#fff3f1; margin:6px 0 }
+      #suHistory article { border-color:#8260bb }
     </style>
     <button id="open">Case API</button>
     <section hidden aria-label="Case API">
@@ -201,6 +336,7 @@
       <div id="summary"></div>
       <details id="raw" hidden>
         <summary>完整 JSON</summary>
+        <select id="rawSource"><option value="cases">/cases/</option><option value="status">/case_status/</option></select>
         <div id="actions">
           <input type="search" placeholder="搜索字段或值" aria-label="搜索 JSON">
           <button id="copy">复制完整 JSON</button>
@@ -244,6 +380,7 @@
     get('#actions input').value = '';
     get('#copy').textContent = t('复制完整 JSON');
     formatted = '';
+    get('#rawSource').value = 'cases';
     result.textContent = '';
     status.textContent = '';
   }
@@ -276,10 +413,10 @@
   get('#close').onclick = reset;
   root.addEventListener('keydown', e => { if (e.key === 'Escape') reset(); });
   window.addEventListener('pagehide', reset);
-  function endpoint(value) {
+  function endpoint(value, service = 'cases') {
     const receipt = value.toUpperCase();
     if (!/^[A-Z]{3}\d{10}$/.test(receipt)) return null;
-    return new URL('/account/case-service/api/cases/' + receipt, location.href).href;
+    return new URL('/account/case-service/api/' + service + '/' + receipt, location.href).href;
   }
 
   let formatted = '';
@@ -353,36 +490,6 @@
         JSON.stringify(value, null, 2) : typeof value === 'boolean' ? (value ? t('是') : t('否')) : dateText(String(value)));
     }
   }
-  // Only quote text already rendered by the account. Never infer a decision from a code.
-  function updateOfficial() {
-    const block = get('#official');
-    if (!block || !displayed) return;
-    const region = document.getElementById('region_' + displayed.receiptNumber) ||
-      [...bindings.values()].find(binding => binding.receipt === displayed.receiptNumber)?.region;
-    const lines = [];
-    if (region) {
-      for (const tab of region.querySelectorAll('[role="tab"]')) {
-        const body = document.getElementById(tab.getAttribute('aria-controls'));
-        if (!body || !region.contains(body)) continue;
-        const name = tab.textContent.trim();
-        if (/^Case Status$/i.test(name)) {
-          const title = body.querySelector('h2,h3,[role="heading"]');
-          if (title) lines.push([name, [title.previousElementSibling?.textContent.trim(), title.textContent.trim()].filter(Boolean).join(' · ')]);
-        }
-        if (/^Case History$/i.test(name)) {
-          for (const row of body.querySelectorAll('tr')) {
-            if (row.querySelector('td')) lines.push([name, [...row.cells].map(c => c.textContent.trim()).join(' · ')]);
-          }
-        }
-      }
-    }
-    const signature = JSON.stringify(lines);
-    if (block.dataset.signature === signature) return;
-    block.dataset.signature = signature;
-    block.replaceChildren();
-    if (lines.length) facts(block, lines);
-    else add(block, 'small', t('尚未读取到官网记录。请在该案件中打开 Case Status 或 Case History。'));
-  }
   const occurred = e => e?.eventTimestamp || e?.eventDateTime;
   const recorded = e => e?.createdAtTimestamp || e?.createdAt;
   const eventTime = e => Date.parse(occurred(e) || recorded(e)) || 0;
@@ -415,23 +522,234 @@
     return t('可能的静默更新') + ' · ' +
       (language === 'en' ? duration + ' after last event' : '距最后事件 ' + duration);
   }
+  // Only validated responses get a key. Keep receipt numbers out of saved data.
+  const historyKeys = new WeakMap();
+  const storageErrors = new WeakSet();
+  async function prepareHistory(data) {
+    try {
+      const encoded = new TextEncoder().encode('myuscis-viewer:su:' + data.receiptNumber);
+      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256',encoded));
+      historyKeys.set(data,'su.v1.' + Array.from(digest,b => b.toString(16).padStart(2,'0')).join(''));
+    } catch { storageErrors.add(data); }
+  }
+  function historyFor(data) {
+    const key = historyKeys.get(data);
+    if (!key) return null;
+    try {
+      const state = GM_getValue(key,{enabled:false,entries:[]});
+      if (!Array.isArray(state.entries)) return null;
+      return state;
+    } catch { return null; }
+  }
+  function recordHistory(data, enabled) {
+    const state = historyFor(data);
+    if (!state) return;
+    const gap = silentGap(data);
+    const updated = instant(data.updatedAtTimestamp);
+    const changing = typeof enabled === 'boolean';
+    if (changing) state.enabled = enabled;
+    if (state.enabled && gap && !state.entries.some(e => e.updated === updated)) {
+      state.entries.push({updated, event:updated-gap, seen:Date.now()});
+      state.entries.sort((a,b) => b.updated - a.updated);
+    } else if (!changing) return;
+    try {
+      GM_setValue(historyKeys.get(data),state);
+      storageErrors.delete(data);
+    } catch { storageErrors.add(data); }
+  }
+  // Jurisdiction tracking is separate from SU consent. Store codes and observation times only.
+  function jurisdictionState(data) {
+    const id = historyKeys.get(data);
+    if (!id) return null;
+    const key = id.replace(/^su\./,'jur.');
+    try {
+      const state = GM_getValue(key,{enabled:false,changes:[]});
+      if (!Array.isArray(state.changes)) return null;
+      return {key,state};
+    } catch { return null; }
+  }
+  const jurisdictionFailures = new WeakSet();
+  function trackJurisdiction(data, enabled) {
+    const storage = jurisdictionState(data);
+    if (!storage) return;
+    const {state,key} = storage;
+    const code = clean(officialFor(data)?.jurisdiction).toUpperCase();
+    const changing = typeof enabled === 'boolean';
+    if (changing) {
+      state.enabled = enabled;
+      // A paused interval is not a known transfer.
+      if (!enabled) delete state.last;
+    }
+    if (state.enabled && /^[A-Z0-9_-]{1,24}$/.test(code) && code !== state.last) {
+      if (state.last) state.changes.push({from:state.last,to:code,seen:Date.now()});
+      state.last = code;
+    } else if (!changing) return;
+    try {
+      GM_setValue(key,state);
+      jurisdictionFailures.delete(data);
+    } catch { jurisdictionFailures.add(data); }
+  }
+  function jurisdictionControls(box,data) {
+    const storage = jurisdictionState(data);
+    const block = add(box,'div');
+    block.id = 'jurTracking';
+    if (!storage) {
+      add(block,'small',t('无法使用本地存储。请检查脚本权限。'));
+      return block;
+    }
+    const label = add(block,'label');
+    const toggle = add(label,'input');
+    toggle.type = 'checkbox';
+    toggle.checked = storage.state.enabled;
+    label.append(' ' + t('在本机记录此案管辖机构变化'));
+    add(block,'small',t('首次读取建立基准。JUR 时间表示首次观察到变化，不代表实际转案时间。'));
+    const redraw = () => {
+      if (displayed !== data) return;
+      const wrapper = document.createDocumentFragment();
+      block.replaceWith(jurisdictionControls(wrapper,data));
+      renderTimeline(get('#timeline'),data);
+    };
+    toggle.onchange = () => { trackJurisdiction(data,toggle.checked); redraw(); };
+    if (jurisdictionFailures.has(data)) add(block,'small',t('保存失败，请检查本地存储。'));
+    if (storage.state.enabled || storage.state.changes.length) {
+      const remove = add(block,'button',t('停止并删除管辖机构记录'));
+      remove.className = 'deleteHistory';
+      remove.onclick = () => {
+        if (!confirm(t('停止并删除本案的管辖机构记录？'))) return;
+        try {
+          GM_deleteValue(storage.key);
+          jurisdictionFailures.delete(data);
+        } catch { jurisdictionFailures.add(data); }
+        redraw();
+      };
+    }
+    return block;
+  }
+  function renderHistory(parent,data) {
+    const state = historyFor(data);
+    const count = state?.entries.length || 0;
+    const block = details(parent,t('静默更新历史') + ' · ' + count);
+    block.id = 'suHistory';
+    if (!state) {
+      add(block,'small',t('无法使用本地存储。请检查脚本权限。'));
+      return;
+    }
+    const label = add(block,'label');
+    const toggle = add(label,'input');
+    toggle.type = 'checkbox';
+    toggle.checked = state.enabled;
+    label.append(' ' + t('在本机记录此案件的静默更新'));
+    add(block,'small',t('仅保存读到的时间信息。关闭面板或暂停记录不会删除历史。'));
+    const redraw = () => {
+      if (data !== displayed) return;
+      const wrapper = document.createDocumentFragment();
+      renderHistory(wrapper,data);
+      wrapper.firstChild.open = true;
+      block.replaceWith(wrapper);
+      renderTimeline(get("#timeline"),data);
+    };
+    toggle.onchange = () => {
+      recordHistory(data,toggle.checked);
+      redraw();
+    };
+    if (storageErrors.has(data)) add(block,'small',t('保存失败，请检查本地存储。'));
+    if (count || state.enabled) {
+      const remove = add(block,'button',t('停止并删除本案历史'));
+      remove.className = 'deleteHistory';
+      remove.onclick = () => {
+        if (!confirm(t('停止记录并永久删除此案件的全部静默更新历史？'))) return;
+        try {
+          GM_deleteValue(historyKeys.get(data));
+          storageErrors.delete(data);
+        } catch { storageErrors.add(data); }
+        redraw();
+      };
+    }
+    for (const item of state.entries) {
+      const row = add(block,'article');
+      add(row,'strong',t('案件更新') + ' · ' + dateText(new Date(item.updated).toISOString()));
+      add(row,'small',t('当时的最新事件') + ' · ' + dateText(new Date(item.event).toISOString()));
+      add(row,'small',t('首次发现') + ' · ' + dateText(new Date(item.seen).toISOString()));
+    }
+  }
+  // Build a view only. Never inject inferred records into the response or API counts.
+  function renderTimeline(timeline,data) {
+    const items = (Array.isArray(data.events) ? data.events : []).map(entry => ({
+      time:eventTime(entry), entry
+    }));
+    const updates = new Map();
+    for (const saved of historyFor(data)?.entries || []) {
+      updates.set(saved.updated,{time:saved.updated, saved});
+    }
+    const gap = silentGap(data);
+    if (gap) {
+      const time = instant(data.updatedAtTimestamp);
+      updates.set(time,{time, current:true, saved:updates.get(time)?.saved});
+    }
+    const count = Array.isArray(data.events) ? items.length : t('未返回');
+    const changes = jurisdictionState(data)?.state.changes || [];
+    const extra = officialItems(data);
+    const suffix = ' API' + (updates.size ? ' + ' + updates.size + ' SU' : '') +
+      (changes.length ? ' + ' + changes.length + ' JUR' : '') +
+      (extra.length ? ' + ' + extra.length + ' ' + t('官方状态') : '');
+    items.push(...extra,...changes.map(change => ({time:change.seen,change})));
+    timeline.replaceChildren();
+    add(timeline,'summary',t('事件时间线 · ') + count + suffix);
+    add(timeline,'small',t('时间按发生时间倒序，缺失时使用记录时间。NIEM 5.0 同名代码仅供参考，请以官方通知为准。'));
+    items.push(...updates.values());
+    items.sort((a,b) => b.time - a.time);
+    for (const {time,entry,current,saved,change,official} of items) {
+      const row = add(timeline,'article');
+      if (change) {
+        row.className = 'jur-event';
+        add(row,'strong','JUR · ' + t('管辖机构变化') + ' · ' + change.from + ' → ' + change.to);
+        add(row,'small',t('首次发现') + ' · ' + dateText(new Date(time).toISOString()));
+        continue;
+      }
+      if (official) {
+        row.className = 'official-event';
+        add(row,'strong',[t('官方状态'),official.code,official.title].filter(Boolean).join(' · '));
+        add(row,'small',official.label);
+        continue;
+      }
+      if (current || saved) {
+        row.className = 'su-event';
+        const source = current ? (saved ? '当前推断，已保存' : '当前推断') : '历史推断';
+        add(row,'strong','SU · ' + t('静默更新') + ' · ' + t(source));
+        add(row,'small',t('案件更新') + ' · ' + dateText(new Date(time).toISOString()));
+        const reference = saved ? saved.seen : time - gap;
+        add(row,'small',t(saved ? '首次发现' : '当时的最新事件') + ' · ' + dateText(new Date(reference).toISOString()));
+        continue;
+      }
+      const code = entry?.eventCode;
+      row.className = 'event';
+      const explanation = code === 'SA' && !decision(data)
+        ? eventLabel(entry) + ' · ' + t('代码释义，尚未满足获批显示条件')
+        : eventLabel(entry);
+      add(row,'strong',(code || '—') + ' · ' + explanation);
+      add(row,'small',t('发生 · ') + dateText(occurred(entry)));
+      add(row,'small',t('记录 · ') + dateText(recorded(entry)));
+    }
+  }
   function render(data) {
     displayed = data;
     const box = get('#summary');
     box.replaceChildren();
     add(box, 'b', [data.formType, data.receiptNumber].filter(Boolean).join(' · '));
     add(box, 'small', data.formName);
-    if (inferredApproval(data)) {
+    renderStatus(box,data);
+    const kind = decision(data);
+    if (kind) {
       const banner = add(box,'div');
-      banner.className = 'approval';
-      add(banner,'strong',t('案件已获批（推断）'));
-      add(banner,'small',t('依据 SA 事件和已关闭标记推断，请以 USCIS 正式通知为准。'));
+      banner.className = kind === 'past' ? 'past' : 'approval';
+      add(banner,'strong',decisionText(kind));
+      add(banner,'small',t(kind === 'current' ? '来源：当前官方状态' : kind === 'past' ?
+        '来源：官方历史，请查看当前状态' : '依据 SA 事件和已关闭标记推断，请以 USCIS 正式通知为准。'));
     }
     const submitted = data.submissionDate || data.submissionTimestamp?.slice(0,10);
     facts(box, [[t('提交日期'),submitted],[t('距提交'),age(submitted)],[t('最后更新'),data.updatedAtTimestamp || data.updatedAt],
       [t('已关闭'),data.closed],[t('需要操作'),data.actionRequired],[t('提交渠道'),data.elisChannelType]]);
     const list = key => Array.isArray(data[key]) ? data[key] : [];
-    const events = sortedEvents(data);
     const gap = silentGap(data);
     if (gap) {
       const hint = add(box,'div');
@@ -439,23 +757,12 @@
       add(hint,'strong',silentLabel(gap));
       add(hint,'small',t('时间差仅供参考，无法确定更新原因或审批结果。'));
     }
-    const source = details(box, t('官网记录 · 当前已加载的标签页'));
-    add(source,'div').id = 'official';
-    updateOfficial();
-    const timeline = details(box, t('事件时间线 · ') + (Array.isArray(data.events) ? events.length : t('未返回')));
+    jurisdictionControls(box,data);
+    renderHistory(box,data);
+    const timeline = add(box,'details');
+    timeline.id = 'timeline';
     timeline.open = true;
-    add(timeline,'small',t('时间按发生时间倒序，缺失时使用记录时间。NIEM 5.0 同名代码仅供参考，请以官方通知为准。'));
-    for (const entry of events) {
-      const row = add(timeline,'article');
-      const code = entry?.eventCode;
-      row.className = 'event';
-      const explanation = code === 'SA' && !inferredApproval(data)
-        ? eventLabel(entry) + ' · ' + t('代码释义，尚未满足获批显示条件')
-        : eventLabel(entry);
-      add(row,'strong',(code || '—') + ' · ' + explanation);
-      add(row,'small',t('发生 · ') + dateText(occurred(entry)));
-      add(row,'small',t('记录 · ') + dateText(recorded(entry)));
-    }
+    renderTimeline(timeline,data);
     const groups = {notices:t('通知'), evidenceRequests:t('补件请求'), documents:t('文件'), concurrentCases:t('关联案件'), addendums:t('附录')};
     for (const [key, label] of Object.entries(groups)) {
       const rows = list(key);
@@ -497,13 +804,13 @@
   function messageFor(record) {
     return (record.http ? 'HTTP ' + record.http + ' · ' : '') + t(record.message);
   }
-  async function read(receipt, signal) {
+  async function readService(receipt, signal, service) {
     const controller = new AbortController();
     const cancel = () => controller.abort();
     signal.addEventListener('abort', cancel, {once:true});
     const timer = setTimeout(cancel, 30000);
     try {
-      const response = await fetch(endpoint(receipt), {
+      const response = await fetch(endpoint(receipt,service), {
         method:'GET', credentials:'same-origin', mode:'same-origin', redirect:'error',
         cache:'no-store', headers:{Accept:'application/json'}, signal:controller.signal
       });
@@ -516,6 +823,7 @@
       if ((response.ok || data?.receiptNumber) && data?.receiptNumber !== receipt) {
         return {message:'返回的收据号缺失或不一致，已停止展示。',stop:true};
       }
+
       return {message, raw, data:response.ok ? data : null, http, stop:[401,403,429].includes(http)};
     } catch {
       return {message:controller.signal.aborted ? '请求超时。' : '网络异常或登录重定向，请检查登录状态。',stop:true};
@@ -524,15 +832,44 @@
       signal.removeEventListener('abort',cancel);
     }
   }
+  async function read(receipt, signal) {
+    const main = await readService(receipt,signal,'cases');
+    if (signal.aborted || [401,429].includes(main.http)) return main;
+    const statusResult = await readService(receipt,signal,'case_status');
+    if (signal.aborted) return main;
+    const data = main.data || (statusResult.data && {receiptNumber:receipt,formType:statusResult.data.formType});
+    if (data) {
+      statuses.set(data,statusResult.data);
+      await prepareHistory(data);
+    }
+    return {...main, data, statusResult, mainOK:!!main.data,
+      stop:main.stop || statusResult.stop};
+  }
+  function responseLabel(record) {
+    if (!record.statusResult) return messageFor(record);
+    return 'cases · ' + messageFor(record) + '  |  case_status · ' + messageFor(record.statusResult);
+  }
+  function renderRaw() {
+    const source = get('#rawSource').value === 'status' ? shown?.statusResult : shown;
+    formatted = source?.raw ? format(source.raw) : '';
+    result.textContent = formatted;
+    result.scrollTop = 0;
+    get('#matches').textContent = get('#actions input').value = '';
+    get('#copy').textContent = t('复制完整 JSON');
+  }
+  get('#rawSource').onchange = renderRaw;
   function show(record) {
     clear();
     get('#refresh').hidden = false;
     get('#refresh').textContent = t(record.data ? '刷新本案' : '重试');
     shown = record;
-    status.textContent = messageFor(record);
-    if (record.raw) {
-      formatted = format(record.raw);
-      result.textContent = formatted;
+    status.textContent = responseLabel(record);
+    if (record.raw || record.statusResult?.raw) {
+      const selector = get('#rawSource');
+      selector.options[0].disabled = !record.raw;
+      selector.options[1].disabled = !record.statusResult?.raw;
+      selector.value = (!record.raw || (record.statusResult?.data && !record.mainOK)) ? 'status' : 'cases';
+      renderRaw();
       get('#raw').hidden = false;
       get('#raw').open = !record.data;
     }
@@ -616,7 +953,9 @@
     const count = key => Array.isArray(data[key]) ? data[key].length : null;
     const latest = sortedEvents(data)[0];
     return [
-      ['审批提示',inferredApproval(data) ? t('案件已获批（推断）') : null],
+      ['审批提示',decisionText(decision(data))],
+      ['管辖机构',officialFor(data)?.jurisdiction],['当前操作代码',officialFor(data)?.currentActionCode],
+      ['官方当前状态',officialFor(data)?.statusTitle],
       ['需要操作',data.actionRequired], ['已关闭',data.closed],
       ['提交日期',filed], ['距提交',age(filed)], ['最后更新',data.updatedAtTimestamp || data.updatedAt],
       ['最近事件',latest?.eventCode], ['事件时间',occurred(latest) || recorded(latest)],
@@ -659,13 +998,21 @@
       add(label,'small','•••• ' + id.slice(-4));
       add(card,'p',data ? t('最后更新') + ' · ' + dateText(data.updatedAtTimestamp || data.updatedAt) :
         record ? messageFor(record) : batchJob ? t('正在加载数据…') : t('未读取'));
+      const info = data && officialFor(data);
+      if (info) {
+        const fields = add(card,'p',t('管辖机构') + ' · ' + (info.jurisdiction || '—') +
+          '   |   ' + t('当前操作代码') + ' · ' + (info.currentActionCode || '—'));
+        fields.title = clean(info.jurisdictionDescription);
+        if (info.statusTitle) add(card,'p',clean(info.statusTitle).replace(/\b[A-Z]{3}\d{10}\b/gi,'••••'));
+      }
+      if (data && (!info || !record.mainOK)) add(card,'p',t('部分数据不可用')).className = 'warn';
       const gap = data && silentGap(data);
       if (gap) add(card,'div',silentLabel(gap)).className = 'silent';
       const bar = add(card,'nav');
       if (data) {
-        const approved = inferredApproval(data);
-        if (approved) add(bar,'em',t('案件已获批（推断）')).className = 'approved';
-        if (!approved || data.actionRequired === true) {
+        const kind = decision(data);
+        if (kind) add(bar,'em',decisionText(kind)).className = kind === 'past' ? 'past' : 'approved';
+        if (!kind || data.actionRequired === true) {
           const state = add(bar,'em',statusLabel(data));
           if (data.actionRequired === true) state.className = 'warn';
         }
@@ -743,6 +1090,7 @@
       const record = await read(id,job.signal);
       if (job.signal.aborted) return;
       if (!visibleIds().includes(id)) continue;
+      if (record.data) { recordHistory(record.data); trackJurisdiction(record.data); }
       records.set(id,record);
       if (!active && input.value.toUpperCase() === id && !panel.hidden) show(record);
       drawOverview();
@@ -772,6 +1120,7 @@
     try {
       const record = await read(requested,request.signal);
       if (active === request) {
+        if (record.data) { recordHistory(record.data); trackJurisdiction(record.data); }
         if (visibleIds().includes(requested)) records.set(requested,record);
         show(record);
         drawOverview();
@@ -872,7 +1221,6 @@
         drawOverview();
       }
     }
-    updateOfficial();
     mountOverview();
     for (const id of ids) if (!previous.includes(id)) autoQueue.add(id);
     if (autoQueue.size && !batchJob) refreshAll([...autoQueue],true);

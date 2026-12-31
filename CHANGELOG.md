@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.0 (unreleased)
+
+- Show current action, jurisdiction and official status alongside case data with separate JSON views.
+- Add optional JUR history and include unmatched official milestones in the timeline.
+- Distinguish current approval, past approval and SA-based inference.
+
+- Merge current and saved silent updates into the event timeline without duplicating timestamps.
+- Add optional per-case silent update history in Tampermonkey storage.
+
 ## 0.5.0 (unreleased)
 
 - Default to English and highlight possible silent updates at least 10 minutes after the last event.

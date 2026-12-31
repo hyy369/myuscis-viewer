@@ -25,8 +25,13 @@ nav b{border-top:5px solid #005ea8;padding:10px}nav span{padding-top:15px}
 <option value="closed">仅关闭 / Closed only</option>
 <option value="approved">SA + closed</option>
 <option value="produced">SA + closed + LDA</option>
+<option value="official">官方获批 / Official approval</option>
+<option value="reopened">获批后重开 / Reopened after approval</option>
+<option value="conflict">SA 与官方状态冲突 / Conflicting status</option>
 <option value="lda">LDA + closed</option>
 </select></label>
+<label>Jurisdiction / 模拟机构
+<select id="office"><option>NBC</option><option>DEMO</option><option>TEST</option></select></label>
 <h1>Your Cases</h1>
 <main><b>Concurrent filing</b>
 <article id="region_IOE0000000000">
@@ -46,6 +51,11 @@ nav b{border-top:5px solid #005ea8;padding:10px}nav span{padding-top:15px}
 </article>
 </main>
 <script>
+// Simulated Tampermonkey storage. No real browser data is read or written.
+const demoValues = new Map();
+function GM_getValue(key, fallback) { return structuredClone(demoValues.get(key) ?? fallback); }
+function GM_setValue(key, value) { demoValues.set(key,structuredClone(value)); }
+function GM_deleteValue(key) { demoValues.delete(key); }
 const sample = {
   data: {
     receiptNumber: "IOE0000000000", formType:"I-485", formName:"Synthetic application",
@@ -69,13 +79,32 @@ scenario.onchange = () => {
     ? 'USCIS Is Currently Processing The Case' : 'Synthetic event test';
   document.getElementById('myuscis-overview').shadowRoot.querySelector('#reload').click();
 };
+const office = document.getElementById('office');
+office.onchange = () => document.getElementById('myuscis-overview').shadowRoot.querySelector('#reload').click();
+function simulatedStatus(data) {
+  const primary = data.receiptNumber === sample.data.receiptNumber;
+  const code = primary ? office.value : 'NBC';
+  const mode = primary ? scenario.value : 'other';
+  const produced = ['produced','lda'].includes(mode);
+  const action = mode === 'official' ? 'SA' : mode === 'reopened' ? 'IO' : produced ? 'LDA' : mode === 'approved' ? 'SA' : primary ? 'FTA0' : 'IAF';
+  const title = mode === 'official' ? 'Case Was Approved' : mode === 'reopened' ? 'Case Was Reopened' : produced ? 'Card Was Produced' : mode === 'approved' ? '' :
+    primary ? 'USCIS Is Currently Processing the Case' : 'Case Was Received';
+  const history = [{date:'01-02-2026 00:00:00',actionCode:'IAF',statusTitle:'Case Was Received'}];
+  if (mode === 'reopened') history.push({date:'02-20-2026 00:00:00',actionCode:'SA',statusTitle:'Case Was Approved'});
+  if (primary) history.push({date:'01-14-2026 00:00:00',actionCode:'FJ',statusTitle:'Interview Was Scheduled'});
+  return {data:{receiptNumber:data.receiptNumber,formType:data.formType,
+    jurisdiction:code,jurisdictionDescription:code === 'NBC' ? 'NATIONAL BENEFITS CENTER' : 'Synthetic jurisdiction',
+    currentActionCode:action,currentActionCodeDate: action === 'FTA0' ? '2026-02-03T12:00:00.000Z' : data.updatedAtTimestamp,
+    statusTitle:title,statusText:'Synthetic notice. <a href="https://example.invalid/">Example link</a>',
+    statusTitleSpanish:'Ejemplo',historicalCaseStatuses:history}};
+}
 function simulatedCase() {
   const mode = scenario.value;
   if (mode === 'pending') return sample;
   const events = [...sample.data.events];
-  if (['sa','approved','produced'].includes(mode)) events.push({eventCode:'SA',eventTimestamp:'2026-03-03T15:00:00.000Z'});
+  if (['sa','approved','produced','conflict'].includes(mode)) events.push({eventCode:'SA',eventTimestamp:'2026-03-03T15:00:00.000Z'});
   if (['lda','produced'].includes(mode)) events.push({eventCode:'LDA',eventTimestamp:'2026-03-05T18:00:00.000Z'});
-  return {data:{...sample.data, events, closed:mode !== 'sa', updatedAtTimestamp:events.at(-1).eventTimestamp || sample.data.updatedAtTimestamp}};
+  return {data:{...sample.data, events, closed:!['sa','reopened'].includes(mode), updatedAtTimestamp:events.at(-1).eventTimestamp || sample.data.updatedAtTimestamp}};
 }
 let calls = [], pendingReads = 0, maxReads = 0;
 window.fetch = async (url, options) => {
@@ -88,7 +117,7 @@ window.fetch = async (url, options) => {
     submissionDate:'2026-01-02',updatedAtTimestamp:'2026-01-02T00:05:00.000Z',
     closed:false,actionRequired:true,events:[sample.data.events[0]],notices:[],documents:[]
   }} : simulatedCase();
-  return new Response(JSON.stringify(payload), {headers:{"Content-Type":"application/json"}});
+  return new Response(JSON.stringify(url.includes("/case_status/") ? simulatedStatus(payload.data) : payload), {headers:{"Content-Type":"application/json"}});
 };
 </script>
 <script src="../src/myuscis.user.js"></script>
