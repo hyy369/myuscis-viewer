@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Offline viewer test</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body{font:15px/1.5 system-ui;color:#202020;max-width:1020px;margin:auto;padding:16px}
+h1{font-size:28px;margin:0 0 12px} h2{font-size:19px;margin:0 0 4px}
+aside{background:#f1f6fb;padding:10px 16px;margin-bottom:16px}
+output{color:#006a54;font-weight:bold}
+main{box-shadow:0 0 6px #0002}
+main>b{background:#005ea8;color:white;display:inline-block;padding:9px 16px}
+article{padding:32px;border-bottom:1px dashed #aaa}
+header{font-size:14px}button{border:none;background:white;color:#005ea8;font-weight:bold;padding:0;cursor:pointer}
+nav{margin:32px 0 24px;padding:12px 0;border-bottom:1px solid #ccc;color:#005ea8;font-size:14px;display:flex;flex-wrap:wrap;gap:18px}
+nav b{border-top:5px solid #005ea8;padding:10px}nav span{padding-top:15px}
+@media(max-width:600px){article{padding:16px}}
+</style>
+<body>
+<aside>Offline demo · Synthetic data only · Tests <output id="test"></output></aside>
+<h1>Your Cases</h1>
+<main><b>Concurrent filing</b>
+<article>
+<header><h2>I-485, Application to Register Permanent Residence or Adjust Status</h2>
+<strong>Submitted on</strong> January 2, 2026　 |　<strong>Receipt #</strong> <span>IOE0000000000</span>
+<div><button>Case Actions ▾</button></div></header>
+<nav><b>Case Status</b><span>Case History</span><span>Documents</span><span>Representative</span></nav>
+<strong>USCIS Is Currently Processing The Case</strong>
+</article>
+<article id="second">
+<h2>I-485J, Supplement J, Confirmation of Valid Job Offer or Request for Job Portability Under INA Section 204(j)</h2>
+<strong>Submitted on</strong> January 2, 2026　 |　<strong>Receipt #</strong> IOE0000000001<br>
+<button><span>Case Actions</span> ▾</button>
+<nav><b>Case Status</b><span>Case History</span><span>Documents</span><span>Representative</span></nav>
+<strong>Case Was Received And A Receipt Notice Was Sent</strong>
+</article>
+</main>
+<script>
+const sample = {
+  data: {
+    receiptNumber: "IOE0000000000", formType:"I-485", formName:"Synthetic application",
+    submissionDate:"2026-01-02", updatedAtTimestamp:"2026-03-01T01:00:00.000Z",
+    closed:false, actionRequired:false, count:0, note:null, unknownField:"<b>literal text</b>",
+    events: [
+      {eventCode:"IAF",eventTimestamp:"2026-01-02T00:00:00.000Z",createdAt:"2026-01-09"},
+      {eventCode:"FTA0",eventId:"demo-a",eventTimestamp:"2026-02-03T12:00:00.465Z"},
+      {eventCode:"FTA0",eventId:"demo-b",eventTimestamp:"2026-02-03T12:00:00.466Z"},
+      {eventCode:"DEMO_UNKNOWN"}
+    ],
+    notices:[{actionType:"Appointment Scheduled",appointmentDateTime:"2026-02-03T11:00:00.000Z"}],
+    evidenceRequests:[], concurrentCases:[], addendums:[],
+    documents: []
+  },
+  error: null
+};
+let calls = [];
+window.fetch = async (url, options) => {
+  calls.push({url,options});
+  const payload = url.endsWith('0000000001') ? {data:{
+    receiptNumber:'IOE0000000001',formType:'I-485J',formName:'Supplement J',
+    submissionDate:'2026-01-02',events:[sample.data.events[0]],notices:[],documents:[]
+  }} : sample;
+  return new Response(JSON.stringify(payload), {headers:{"Content-Type":"application/json"}});
+};
+</script>
+<script src="../myuscis.user.js"></script>
+<script src="check.js"></script>
+</body>
+</html>
