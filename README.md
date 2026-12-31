@@ -1,6 +1,6 @@
 # myUSCIS Viewer
 
-[简体中文](docs/README.zh-CN.md) · [Changelog](CHANGELOG.md) · [Try the offline demo](#offline-demo)
+[简体中文](docs/README.zh-CN.md) · [Changelog](CHANGELOG.md) · [Try the offline demo](#offline-demo) · [MIT License](LICENSE)
 
 Compare cases, see when events occurred and when they were recorded, and inspect both API responses directly on your myUSCIS dashboard. The script uses your existing login. No API key is needed.
 

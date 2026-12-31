@@ -1,6 +1,6 @@
 # myUSCIS Viewer
 
-[English](../README.md) · [更新记录](../CHANGELOG.md) · [离线试用](#离线试用)
+[English](../README.md) · [更新记录](../CHANGELOG.md) · [离线试用](#离线试用) · [MIT 许可证](../LICENSE)
 
 在 myUSCIS 的每个案件旁增加 **Case API**。查阅事件发生和录入时间、通知、补件、关联案件及完整 JSON。中英文界面，免费，无需配置 API 密钥。
 
