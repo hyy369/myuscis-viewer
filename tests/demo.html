@@ -20,12 +20,13 @@ nav b{border-top:5px solid #005ea8;padding:10px}nav span{padding-top:15px}
 <aside>Offline demo · Synthetic data only · Tests <output id="test"></output></aside>
 <h1>Your Cases</h1>
 <main><b>Concurrent filing</b>
-<article>
+<article id="region_IOE0000000000">
 <header><h2>I-485, Application to Register Permanent Residence or Adjust Status</h2>
 <strong>Submitted on</strong> January 2, 2026　 |　<strong>Receipt #</strong> <span>IOE0000000000</span>
 <div><button>Case Actions ▾</button></div></header>
-<nav><b>Case Status</b><span>Case History</span><span>Documents</span><span>Representative</span></nav>
-<strong>USCIS Is Currently Processing The Case</strong>
+<nav><b role="tab" aria-controls="status">Case Status</b><span role="tab" aria-controls="history">Case History</span><span>Documents</span><span>Representative</span></nav>
+<div id="status"><small>February 3, 2026</small><h3>USCIS Is Currently Processing The Case</h3></div>
+<table id="history"><tr><td>Case Was Received</td><td>January 2, 2026</td></tr></table>
 </article>
 <article id="second">
 <h2>I-485J, Supplement J, Confirmation of Valid Job Offer or Request for Job Portability Under INA Section 204(j)</h2>
@@ -43,8 +44,8 @@ const sample = {
     closed:false, actionRequired:false, count:0, note:null, unknownField:"<b>literal text</b>",
     events: [
       {eventCode:"IAF",eventTimestamp:"2026-01-02T00:00:00.000Z",createdAt:"2026-01-09"},
-      {eventCode:"FTA0",eventId:"demo-a",eventTimestamp:"2026-02-03T12:00:00.465Z"},
-      {eventCode:"FTA0",eventId:"demo-b",eventTimestamp:"2026-02-03T12:00:00.466Z"},
+      {eventCode:"FTA0",eventId:"demo-a",createdAtTimestamp:"2026-02-03T12:00:01.489Z",eventTimestamp:"2026-02-03T12:00:00.465Z"},
+      {eventCode:"FTA0",eventId:"demo-b",createdAtTimestamp:"2026-02-03T12:00:01.522Z",eventTimestamp:"2026-02-03T12:00:00.466Z"},
       {eventCode:"DEMO_UNKNOWN"}
     ],
     notices:[{actionType:"Appointment Scheduled",appointmentDateTime:"2026-02-03T11:00:00.000Z"}],
@@ -63,7 +64,7 @@ window.fetch = async (url, options) => {
   return new Response(JSON.stringify(payload), {headers:{"Content-Type":"application/json"}});
 };
 </script>
-<script src="../myuscis.user.js"></script>
+<script src="../src/myuscis.user.js"></script>
 <script src="check.js"></script>
 </body>
 </html>

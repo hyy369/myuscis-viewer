@@ -1,28 +1,60 @@
-# myUSCIS JSON Viewer
+# myUSCIS Viewer
 
-非官方 Tampermonkey 脚本，界面为中文。v0.3.0 按脱敏示例开发，已通过 Chrome 离线模拟测试，尚未在真实 myUSCIS 账户内验证。与 USCIS 无隶属关系。
+[English installation guide](docs/README.en.md) · [更新记录](CHANGELOG.md) · [离线试用](#离线试用)
+
+在 myUSCIS 的每个案件旁增加 **Case API**。查阅事件发生和录入时间、通知、补件、关联案件及完整 JSON。中文界面，免费，无需配置 API 密钥。
+
+> 非官方社区工具，与 USCIS 无隶属关系。仅使用自己的账户。v0.4.0 已通过模拟页面测试，尚未在真实账户验证。请以 USCIS 正式通知为准。
+
+**已装好 Tampermonkey？** [点击安装或下载最新版脚本](https://github.com/hyy369/myuscis-viewer/releases/latest/download/myuscis.user.js)。如浏览器直接下载文件，用文本编辑器打开，按下方手动安装步骤操作。私有仓库需要先登录有权限的 GitHub 账号。
+
+## 第一次安装
+
+1. **安装浏览器扩展。** 用电脑打开 [Tampermonkey 官网](https://www.tampermonkey.net/)，选择你正在用的浏览器，点击 **Download**，在扩展商店确认安装。
+2. **允许脚本运行。** Chrome 在地址栏输入 `chrome://extensions`，Edge 输入 `edge://extensions`。找到 Tampermonkey → 详情 → 打开 **允许用户脚本 / Allow User Scripts**。旧版没有此开关时，查看[官方权限说明](https://www.tampermonkey.net/faq.php?ext=iikm&q=Q209)。Firefox 可跳过此步。
+3. **安装脚本。** 打开 [myuscis.user.js](src/myuscis.user.js)，在 GitHub 文件页点击 **Raw**。出现 Tampermonkey 确认页后，核对名称为 **myUSCIS JSON Viewer (unofficial)**，点击 **安装 / Install**。如果看到一整页代码，请用下方手动安装方法。
+4. **查看案件。** 登录 [myUSCIS](https://my.uscis.gov/)，打开 **Your Cases**，刷新一次。点击某个 **Case Actions** 旁的 **Case API**。看到表格类型、收据号和时间线就成功了。
+
+### 手动安装或从旧版升级
+
+1. 打开 [脚本文件](src/myuscis.user.js)，复制全部代码，第一行应为 `// ==UserScript==`。ZIP 用户请先解压，用文本编辑器打开该文件。
+2. 点击浏览器工具栏的拼图图标 → Tampermonkey → **添加新脚本 / Create a new script**。升级时从管理面板打开已有脚本。
+3. 全选编辑器中的原有内容，粘贴代码替换。Mac 按 **⌘S**，Windows 按 **Ctrl+S** 保存。确认管理面板中只启用一个副本，再刷新案件页面。
+
+## 界面预览
+
+![离线示例，所有案件资料均为虚构](docs/preview.png)
+
+## 怎么用
+
+| 想看什么 | 操作 |
+| --- | --- |
+| 单个案件 | 点击案件旁的 **Case API**。如没有按钮，点右下角 **Case API**，输入 3 个字母和 10 位数字的收据号，再点击 **读取**。 |
+| 全部案件 | **刷新全部** 按顺序读取页面上已识别的案件，点击尾号切换结果。**自动读取全部** 默认关闭，启用后新识别的案件会自动读取一次。没有定时轮询。 |
+| 发生与录入时间 | 从 UTC、本地、美国中部时区中选择。纯日期保持不变。时间线按发生时间倒序，缺失时使用录入时间，同码事件逐条保留。 |
+| 官网记录 | 在原页面打开 Case Status 或 Case History，再展开 **官网记录**。只读取当前已加载的标题和表格，不自动切换标签。 |
+| 完整数据 | 展开 **案件字段** 或 **完整 JSON**。搜索字段名或值，最多高亮 1000 处。复制按钮会复制全部格式化 JSON，包括个人信息。 |
+| 清除数据 | 点击 **关闭并清空** 取消读取并清空当前面板和批量结果。已复制到系统剪贴板的内容需要自行清除。 |
+
+### 怎么理解提示
+
+- **可能的 Silent Update** 表示案件更新时间晚于可比较的最新事件时间戳。缺少事件时间戳时尝试用录入时间。一次查询无法还原历次更新，也无法证明有人审阅、批准或拒绝了案件。
+- **事件代码** 优先展示接口给出的描述。其余参考 [NIEM 5.0 的同名代码](https://niem.github.io/model/5.0/scr/BenefitDocumentStatusCategoryCodeSimpleType/)，未确认与当前接口等价。未知代码保留原文。
+
+## 常见问题
+
+- **没有按钮**　确认网址以 `https://my.uscis.gov/account/` 开头，在扩展菜单检查脚本及站点访问权限，刷新页面。仍无入口时请确认已完成安装第 2 步。
+- **登录失效或 401**　重新登录后刷新。**403** 请核对账户和收据号。**429** 请暂停请求，稍后重试。**收据号不一致** 时脚本会阻止展示。
+- **想要停用或卸载**　先取消勾选自动读取，再打开 Tampermonkey 管理面板，关闭脚本开关或点击垃圾桶，刷新页面。
+
+## 隐私
+
+脚本只通过当前登录会话向同一站点发送 GET 请求，不将案件数据发给作者、GitHub 或第三方。只在浏览器本地保存自动读取开关，同一浏览器配置下的其他登录账户也会沿用它。共享设备建议关闭。页面脚本可能读取面板。不要在反馈中附真实数据、截图、Cookie、Token 或 HAR。
 
 ## 离线试用
 
-解压整个项目，用浏览器打开 [tests/demo.html](tests/demo.html)。看到 PASS 即表示基本测试通过。分别点击 I-485 和 I-485J 的 **Case Actions** 旁的 **Case API**，可查看不同案件的结果。演示页只使用虚构数据，请勿输入真实收据号。
+下载源码 ZIP 并解压，双击 [tests/demo.html](tests/demo.html)。页面显示 **PASS** 后，可分别点击两个虚构案件的 Case API。演示页使用本地模拟响应，不需要安装扩展或登录。请勿在演示页输入真实收据号。
 
-## 安装与使用
+## 开发
 
-1. 在 Tampermonkey 中新建脚本，用 [myuscis.user.js](myuscis.user.js) 的全部内容替换模板并保存。
-2. 登录 myUSCIS，刷新路径以 `https://my.uscis.gov/account/` 开头的案件页，等待案件加载完成。
-3. 点击对应案件 **Case Actions** 旁的 **Case API**，即可在该案下方读取和展开详情。再次点击收起。切换案件会清除上一个结果，若响应中的收据号与所选案件不一致，脚本会停止显示。页面加载或刷新时不会自动查询。
-4. 如果页面布局不同或无法唯一识别案件，请点击右下角 **Case API**。脚本从页面可见文字中查找连续的 3 个英文字母和 10 位数字。只有一个匹配时自动填入，多个匹配时点击输入框选择。识别不到时手动输入自己的收据号。
-   核对后点击 **读取**。两个入口均通过当前登录会话请求一次 `GET /account/case-service/api/cases/{receiptNumber}`。出现登录错误时请先回到官方页面检查会话。
-5. 点击任一事件查看原始字段。展开 **完整 JSON** 可搜索字段或值，最多高亮前 1000 处。复制按钮复制整份格式化响应，包括身份信息。按 Esc 或点击关闭清空面板，已复制到系统剪贴板的内容仍会保留。
-
-## 时间与代码
-
-事件按 eventTimestamp 降序排列，缺失时依次使用 eventDateTime、createdAtTimestamp、createdAt。同码或同一时间的事件不合并。日期和时区保留原文，Z 表示 UTC。通知优先展示 appointmentDateTime，其次展示 generationDate。完整 JSON 保留返回顺序和数字原文。
-
-内置 40 个 [NIEM 5.0 同名代码](https://niem.github.io/model/5.0/scr/BenefitDocumentStatusCategoryCodeSimpleType/) 的中文参考释义。NIEM 描述的是福利文件状态，未核实与当前 myUSCIS eventCode 等价。未收录的代码原样显示。请以 USCIS 官方通知为准，勿依据次数或时间差推断审批结果。
-
-## 隐私与开发
-
-脚本只发起同源 GET，不跟随重定向，不轮询，不写入本地存储，无第三方依赖。页面脚本仍可能读取面板内容。请在共享屏幕或切换账户前关闭面板。请勿在 issue、截图、提交或测试中包含真实案件信息、登录凭据或网络抓包。
-
-修改脚本后刷新演示页。[测试](tests/check.js) 覆盖单案和多案识别、并案入口、切换时的延迟响应、收据号不一致、请求路径、毫秒排序、未知代码、通知、搜索、错误响应、长数字和关闭清空。新增释义请附可核查的来源。公开发布前请确认真实页面兼容性并选定许可证。
+直接修改 [src/myuscis.user.js](src/myuscis.user.js)，无需构建。刷新演示页运行 [回归测试](tests/check.js)。只使用合成测试数据。发布时更新脚本版本和 [CHANGELOG](CHANGELOG.md)。
