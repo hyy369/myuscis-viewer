@@ -7,7 +7,7 @@
 body{font:15px/1.5 system-ui;color:#202020;max-width:1020px;margin:auto;padding:16px}
 h1{font-size:28px;margin:0 0 12px} h2{font-size:19px;margin:0 0 4px}
 aside{background:#f1f6fb;padding:10px 16px;margin-bottom:16px}
-output{color:#006a54;font-weight:bold}
+output{color:#425e72;font-weight:bold}
 main{box-shadow:0 0 6px #0002}
 main>b{background:#005ea8;color:white;display:inline-block;padding:9px 16px}
 article{padding:32px;border-bottom:1px dashed #aaa}
@@ -18,6 +18,15 @@ nav b{border-top:5px solid #005ea8;padding:10px}nav span{padding-top:15px}
 </style>
 <body>
 <aside>Offline demo · Synthetic data only · Tests <output id="test"></output></aside>
+<label>模拟 I-485 / Demo
+<select id="scenario">
+<option value="pending">处理中 / Pending</option>
+<option value="sa">仅 SA / SA only</option>
+<option value="closed">仅关闭 / Closed only</option>
+<option value="approved">SA + closed</option>
+<option value="produced">SA + closed + LDA</option>
+<option value="lda">LDA + closed</option>
+</select></label>
 <h1>Your Cases</h1>
 <main><b>Concurrent filing</b>
 <article id="region_IOE0000000000">
@@ -41,7 +50,7 @@ const sample = {
   data: {
     receiptNumber: "IOE0000000000", formType:"I-485", formName:"Synthetic application",
     submissionDate:"2026-01-02", updatedAtTimestamp:"2026-03-01T01:00:00.000Z",
-    closed:false, actionRequired:false, count:0, note:null, unknownField:"<b>literal text</b>",
+    closed:false, actionRequired:false, elisChannelType:"Lockbox", count:0, note:null, unknownField:"<b>literal text</b>",
     events: [
       {eventCode:"IAF",eventTimestamp:"2026-01-02T00:00:00.000Z",createdAt:"2026-01-09"},
       {eventCode:"FTA0",eventId:"demo-a",createdAtTimestamp:"2026-02-03T12:00:01.489Z",eventTimestamp:"2026-02-03T12:00:00.465Z"},
@@ -54,13 +63,31 @@ const sample = {
   },
   error: null
 };
-let calls = [];
+const scenario = document.getElementById('scenario');
+scenario.onchange = () => {
+  document.querySelector('#status h3').textContent = scenario.value === 'pending'
+    ? 'USCIS Is Currently Processing The Case' : 'Synthetic event test';
+  document.getElementById('myuscis-overview').shadowRoot.querySelector('#reload').click();
+};
+function simulatedCase() {
+  const mode = scenario.value;
+  if (mode === 'pending') return sample;
+  const events = [...sample.data.events];
+  if (['sa','approved','produced'].includes(mode)) events.push({eventCode:'SA',eventTimestamp:'2026-03-03T15:00:00.000Z'});
+  if (['lda','produced'].includes(mode)) events.push({eventCode:'LDA',eventTimestamp:'2026-03-05T18:00:00.000Z'});
+  return {data:{...sample.data, events, closed:mode !== 'sa', updatedAtTimestamp:events.at(-1).eventTimestamp || sample.data.updatedAtTimestamp}};
+}
+let calls = [], pendingReads = 0, maxReads = 0;
 window.fetch = async (url, options) => {
   calls.push({url,options});
+  maxReads = Math.max(maxReads, ++pendingReads);
+  await new Promise(resolve => setTimeout(resolve, 1));
+  pendingReads--;
   const payload = url.endsWith('0000000001') ? {data:{
     receiptNumber:'IOE0000000001',formType:'I-485J',formName:'Supplement J',
-    submissionDate:'2026-01-02',events:[sample.data.events[0]],notices:[],documents:[]
-  }} : sample;
+    submissionDate:'2026-01-02',updatedAtTimestamp:'2026-01-02T00:05:00.000Z',
+    closed:false,actionRequired:true,events:[sample.data.events[0]],notices:[],documents:[]
+  }} : simulatedCase();
   return new Response(JSON.stringify(payload), {headers:{"Content-Type":"application/json"}});
 };
 </script>

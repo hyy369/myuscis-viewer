@@ -2,9 +2,11 @@
 
 [中文说明](../README.md)
 
-An unofficial userscript with a Chinese interface for reviewing your own case details on myUSCIS. Tested on synthetic fixtures only. Rely on official notices for decisions.
+An unofficial userscript with a Chinese and English interface for reviewing your own case details on myUSCIS. Tested on synthetic fixtures only. Rely on official notices for decisions.
 
 [Install or download the latest script](https://github.com/hyy369/myuscis-viewer/releases/latest/download/myuscis.user.js) · [Preview with synthetic data](preview.png)
+
+For the unreleased v0.5.0, install your local copy of `src/myuscis.user.js` manually. The download link points to the published version.
 
 ## Install
 
@@ -15,13 +17,16 @@ An unofficial userscript with a Chinese interface for reviewing your own case de
 
 ## Controls
 
-- **刷新本案** refreshes one case. **刷新全部** loads all recognized cases sequentially. **自动读取全部** enables automatic loading of newly detected cases. This is off by default.
+- **刷新本案** refreshes one case. **刷新全部** loads all recognized cases sequentially. Recognized cases load automatically, one at a time, without polling.
+- English is the default. Select **中文** to switch to Chinese. Your preference is saved locally. Choose at least two cases to compare 14 fields. **Differences only** hides matching rows. A dash indicates unavailable information.
 - **时区** selects UTC, local or US Central time. **发生** means occurred. **记录** means recorded.
 - **官网记录** shows currently loaded official status or history rows. **完整 JSON** opens the full response. Copying it includes personal information.
 - **关闭并清空** clears results and cancels reads. Disable or delete the script in the Tampermonkey dashboard and reload the page to remove it.
 
-A possible silent update is a timestamp comparison only. Code labels use [NIEM 5.0](https://niem.github.io/model/5.0/scr/BenefitDocumentStatusCategoryCodeSimpleType/) as a reference. Their meaning in this endpoint is unverified.
+The green **Case Approved (inferred)** badge requires both an SA event and a boolean `closed: true` on the same case. SA is a project interpretation. LDA means **Card Produced** and does not indicate mailing. Use the demo selector to try these combinations.
 
-Requests use your existing session on the same origin. Only the automatic loading preference is saved locally. Other scripts on the page may see displayed data. Never share case responses, receipts, credentials or screenshots in issues.
+A purple **Possible silent update** appears in the overview and details when the case update is at least **10 minutes** later than the latest event timestamp. Recording time is used if the occurrence timestamp is unavailable. This project-defined threshold is a timing comparison only. Code labels use [NIEM 5.0](https://niem.github.io/model/5.0/scr/BenefitDocumentStatusCategoryCodeSimpleType/) as a reference. Their meaning in this endpoint is unverified.
+
+Requests use your existing session on the same origin. Only the language preference is saved locally. Other scripts on the page may see displayed data. Never share case responses, receipts, credentials or screenshots in issues.
 
 To test without signing in, extract the source archive and open [tests/demo.html](../tests/demo.html). Look for **PASS**. All demo responses are synthetic.
