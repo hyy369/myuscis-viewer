@@ -4,11 +4,9 @@
 
 在 myUSCIS 的每个案件旁增加 **Case API**。查阅事件发生和录入时间、通知、补件、关联案件及完整 JSON。中英文界面，免费，无需配置 API 密钥。
 
-> 非官方社区工具，与 USCIS 无隶属关系。仅使用自己的账户。v0.6.0 本地开发版已通过模拟页面测试，尚未在真实账户验证。请以 USCIS 正式通知为准。
+> 非官方社区工具，与 USCIS 无隶属关系。仅使用自己的账户。v0.6.0 已通过模拟页面测试，尚未在真实账户验证。请以 USCIS 正式通知为准。
 
 **已装好 Tampermonkey？** [点击安装或下载最新版脚本](https://github.com/hyy369/myuscis-viewer/releases/latest/download/myuscis.user.js)。如浏览器直接下载文件，用文本编辑器打开，按下方手动安装步骤操作。私有仓库需要先登录有权限的 GitHub 账号。
-
-> 本地测试 v0.6.0 请直接复制项目根目录下的 `src/myuscis.user.js`，使用下方手动安装步骤。GitHub 下载链接提供已发布版本。
 
 ## 第一次安装
 

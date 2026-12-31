@@ -6,7 +6,7 @@ Compare cases, see when events occurred and when they were recorded, and inspect
 
 > This unofficial project is independent of USCIS. Use it only with your own account. Version 0.6.0 has been tested with synthetic data only. Rely on official USCIS notices for decisions.
 
-**Already have Tampermonkey?** [Install or download the latest release](https://github.com/hyy369/myuscis-viewer/releases/latest/download/myuscis.user.js). Private repositories require a GitHub account with access. To try the unreleased v0.6.0, follow the [manual installation steps](#manual-installation-and-upgrades) using this checkout.
+**Already have Tampermonkey?** [Install or download the latest release](https://github.com/hyy369/myuscis-viewer/releases/latest/download/myuscis.user.js). Private repositories require a GitHub account with access. If the file downloads instead of opening in Tampermonkey, follow the [manual installation steps](#manual-installation-and-upgrades).
 
 ## Install
 
