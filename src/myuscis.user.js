@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         myUSCIS JSON Viewer (unofficial)
 // @namespace    local.myuscis.viewer
-// @version      0.6.1
+// @version      0.6.2
 // @license      MIT
 // @updateURL    https://raw.githubusercontent.com/hyy369/myuscis-viewer/main/src/myuscis.user.js
 // @downloadURL  https://raw.githubusercontent.com/hyy369/myuscis-viewer/main/src/myuscis.user.js

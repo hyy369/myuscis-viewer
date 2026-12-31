@@ -4,7 +4,7 @@
 
 Compare cases, see when events occurred and when they were recorded, and inspect both API responses directly on your myUSCIS dashboard. The script uses your existing login. No API key is needed.
 
-> This unofficial project is independent of USCIS. Use it only with your own account. Version 0.6.1 has been tested with synthetic data only. Rely on official USCIS notices for decisions.
+> This unofficial project is independent of USCIS. Use it only with your own account. Version 0.6.2 has been tested with synthetic data only. Rely on official USCIS notices for decisions.
 
 **Already have Tampermonkey?** [Install myUSCIS Viewer](https://raw.githubusercontent.com/hyy369/myuscis-viewer/main/src/myuscis.user.js). If the file downloads instead of opening in Tampermonkey, follow the [manual installation steps](#manual-installation-and-upgrades).
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.2
+
+- Add the MIT License to the repository and include the full notice in the installable userscript.
+
 ## 0.6.1
 
 - Set Tampermonkey update and download URLs to the public script on the main branch.
